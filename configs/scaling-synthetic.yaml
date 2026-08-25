@@ -1,0 +1,9 @@
+schema_version: 1
+workflow: scaling
+benchmark: SYNTHETIC-toy-3gate
+origin: SYNTHETIC
+notice: "SYNTHETIC TOY scaling protocol — invented values; not physical or NanGate data."
+seed: 17
+one_hot_penalty: 30.0
+exact_max_variables: 12
+scaling_sizes: [2, 4, 6, 7]

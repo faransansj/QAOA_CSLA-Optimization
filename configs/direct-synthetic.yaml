@@ -1,0 +1,13 @@
+schema_version: 1
+workflow: direct
+benchmark: SYNTHETIC-toy-3gate
+origin: SYNTHETIC
+notice: "SYNTHETIC TOY protocol — invented values; not physical or NanGate data."
+seed: 17
+one_hot_penalty: 30.0
+exact_max_variables: 12
+sa_steps: 300
+local_starts: 10
+qaoa_reps: 1
+qaoa_shots: 128
+qaoa_maxiter: 12

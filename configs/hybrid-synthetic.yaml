@@ -1,0 +1,13 @@
+schema_version: 1
+workflow: hybrid
+benchmark: SYNTHETIC-toy-3gate
+origin: SYNTHETIC
+notice: "SYNTHETIC TOY hybrid protocol — invented values; not physical or NanGate data."
+seed: 17
+one_hot_penalty: 30.0
+hybrid_iterations: 6
+hybrid_active_size: 4
+hybrid_methods: [random, exact, sa]
+qaoa_reps: 1
+qaoa_shots: 128
+qaoa_maxiter: 8

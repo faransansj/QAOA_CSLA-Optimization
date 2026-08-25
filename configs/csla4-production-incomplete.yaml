@@ -1,0 +1,6 @@
+schema_version: 1
+benchmark: csla4-nangate45-production
+origin: PRODUCTION
+one_hot_penalty: 30.0
+seed: 7
+notice: "INCOMPLETE: structural manifest only. Real NanGate cell/timing/power/area data is required."
