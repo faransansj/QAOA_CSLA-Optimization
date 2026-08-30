@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+forbidden='(^|/)\.env($|\.)|\.(pem|key|p12|pfx)$'
+secret="QISKIT_IBM_(TOKEN|INSTANCE)[[:space:]]*=[[:space:]]*['\"]?[A-Za-z0-9]|(sk-|gh[pousr]_|AKIA[0-9A-Z]{16}|xox[baprs]-|-----BEGIN [A-Z ]*PRIVATE KEY)"
+
+files=$(git diff --cached --name-only --diff-filter=ACMR)
+if printf '%s\n' "$files" | grep -Ev '(^|/)\.env\.example$' | grep -E "$forbidden" >/dev/null; then
+  echo 'BLOCKED: credential/private-key file is staged.' >&2
+  exit 1
+fi
+
+if git diff --cached --no-color --unified=0 --diff-filter=ACMR -- . ':(exclude).githooks/*' \
+  | grep '^+' | grep -E "$secret" >/dev/null; then
+  echo 'BLOCKED: staged additions contain a probable secret.' >&2
+  exit 1
+fi

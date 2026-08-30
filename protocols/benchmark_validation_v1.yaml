@@ -1,0 +1,34 @@
+schema_version: 1
+protocol_id: benchmark_validation_v1
+benchmark_id: nangate45_csla_repro_v1
+required_input_status: DRAFT
+freeze_requires_all_pass: true
+status: PARTIAL_BLOCKED
+gates:
+  - id: csla_functional_correctness
+    status: BLOCKED
+  - id: mapped_netlist_validity
+    status: BLOCKED
+  - id: variable_instance_net_bijection
+    status: BLOCKED
+  - id: candidate_cells_exist_in_pinned_liberty
+    status: BLOCKED
+  - id: one_hot_and_buffer_constraints
+    status: BLOCKED
+  - id: reference_assignment_feasibility
+    status: BLOCKED
+  - id: deterministic_full_objective
+    status: BLOCKED
+  - id: qubo_independent_evaluator_parity
+    status: BLOCKED
+  - id: qubo_ising_energy_parity
+    status: BLOCKED
+  - id: clean_regeneration_identical_digest
+    status: BLOCKED
+  - id: extracted_small_problem_exact_validation
+    status: BLOCKED
+rules:
+  energy_tolerance: TBD_REQUIRES_APPROVAL
+  exhaustive_problem_size_limit: TBD_REQUIRES_APPROVAL
+  failure_status: PARTIAL_BLOCKED
+  success_sequence: [VALIDATED, FROZEN]

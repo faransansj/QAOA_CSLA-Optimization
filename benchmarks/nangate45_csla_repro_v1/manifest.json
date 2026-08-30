@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "benchmark_id": "nangate45_csla_repro_v1",
+  "status": "PARTIAL_BLOCKED",
+  "research_path": "B",
+  "rtl": {
+    "status": "TBD_REQUIRES_APPROVAL",
+    "source_url": null,
+    "upstream_commit": null,
+    "file_sha256": null
+  },
+  "synthesis": {
+    "status": "BLOCKED",
+    "tool": null,
+    "version": null,
+    "config_sha256": null,
+    "reason": "Approved RTL and executable pinned synthesis environment are unavailable"
+  },
+  "library": {
+    "name": "NangateOpenCellLibrary_typical.lib",
+    "corner": "typical/TypTyp",
+    "voltage_v": "1.10",
+    "temperature_c": "25",
+    "sha256": null,
+    "status": "BLOCKED_NOT_PRESENT_IN_CHECKOUT"
+  },
+  "physical_model": {
+    "timing_constraints": "TBD_REQUIRES_APPROVAL",
+    "input_driver": "TBD_REQUIRES_APPROVAL",
+    "output_load": "TBD_REQUIRES_APPROVAL",
+    "parasitics": "TBD_REQUIRES_APPROVAL",
+    "switching_activity": "TBD_REQUIRES_APPROVAL",
+    "power_model": "TBD_REQUIRES_APPROVAL"
+  },
+  "optimization": {
+    "allowed_sizing_options": "TBD_AFTER_MAPPED_NETLIST",
+    "buffer_candidate_rule": "TBD_REQUIRES_APPROVAL",
+    "objective": "TBD_REQUIRES_APPROVAL",
+    "constraints": "TBD_REQUIRES_APPROVAL",
+    "variable_ordering": "Canonical lexical order of real mapped instance/net IDs, then approved option order; exact rule freezes before generation",
+    "full_assignment": "Immutable bit tuple indexed by the frozen variable registry"
+  },
+  "full_variable_count": null,
+  "reference_assignment": null,
+  "files": [],
+  "benchmark_digest": null,
+  "qpu_jobs_submitted": false
+}

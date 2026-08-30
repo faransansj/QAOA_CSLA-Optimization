@@ -1,0 +1,6 @@
+schema_version: 1
+benchmark: SYNTHETIC-toy-3gate
+origin: SYNTHETIC
+one_hot_penalty: 30.0
+seed: 7
+notice: "SYNTHETIC TOY DATA — invented for software validation; not physical or NanGate data."

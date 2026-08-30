@@ -12,4 +12,6 @@ htmlcov/
 dist/
 build/
 *.egg-info/
-artifacts/
+.DS_Store
+artifacts/*
+!artifacts/.gitkeep

@@ -1,0 +1,66 @@
+{
+  "notice": "SYNTHETIC TOY DATA \u2014 invented for software validation; not physical or NanGate data.",
+  "origin": "SYNTHETIC",
+  "qubo": {
+    "offset": "0x1.6800000000000p+6",
+    "schema": "qco.sparse-qubo.v1",
+    "terms": [
+      [
+        0,
+        0,
+        "-0x1.e000000000000p+4"
+      ],
+      [
+        0,
+        1,
+        "0x1.e000000000000p+5"
+      ],
+      [
+        1,
+        1,
+        "-0x1.e000000000000p+4"
+      ],
+      [
+        2,
+        2,
+        "-0x1.e000000000000p+4"
+      ],
+      [
+        2,
+        3,
+        "0x1.e000000000000p+5"
+      ],
+      [
+        3,
+        3,
+        "-0x1.e000000000000p+4"
+      ],
+      [
+        4,
+        4,
+        "-0x1.e000000000000p+4"
+      ],
+      [
+        4,
+        5,
+        "0x1.e000000000000p+5"
+      ],
+      [
+        5,
+        5,
+        "-0x1.e000000000000p+4"
+      ]
+    ],
+    "variable_names": [
+      "cell::xor_00::toy_slow",
+      "cell::xor_00::toy_fast",
+      "cell::and_00::toy_small",
+      "cell::and_00::toy_large",
+      "cell::or_00::toy_low",
+      "cell::or_00::toy_high",
+      "insert::toy_buffer_site_00"
+    ]
+  },
+  "qubo_sha256": "65aad117494db5768e984dfe94fc9dc56fa7532ad25b64147a640ade480cc5a7",
+  "seed": 7
+}

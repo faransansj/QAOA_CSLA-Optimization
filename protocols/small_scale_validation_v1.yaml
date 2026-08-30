@@ -1,0 +1,24 @@
+schema_version: 1
+protocol_id: small_scale_validation_v1
+benchmark_id: nangate45_csla_repro_v1
+status: BLOCKED_UNTIL_BENCHMARK_FROZEN
+purpose: pipeline correctness only; must not support a sweet-spot conclusion
+scales: [6, 12, 24]
+preconditions:
+  benchmark_status: FROZEN
+  benchmark_digest: REQUIRED
+checks:
+  active_inactive_variable_handling: BLOCKED
+  reference_assignment_fixing: BLOCKED
+  qubo_slicing_with_offset: BLOCKED
+  qaoa_bit_ordering_via_bit_order_module: BLOCKED
+  candidate_decoding: BLOCKED
+  immutable_full_assignment_merge: BLOCKED
+  feasibility_calculation: BLOCKED
+  independent_full_objective_evaluation: BLOCKED
+  simulator_qpu_artifact_schema_compatibility: BLOCKED
+active_set_rule: TBD_REQUIRES_APPROVAL
+parameter_protocol_over_32q: TBD_REQUIRES_APPROVAL
+hardware_submission:
+  enabled: false
+  requires_explicit_confirm_hardware_after_preview: true

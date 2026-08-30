@@ -1,6 +1,6 @@
 # Implementation report
 
-Generated: 2026-08-25T10:34:51Z
+Generated: 2026-08-25T10:34:51Z; final closeout updated after independent verification.
 
 ## Delivered and repaired
 
@@ -20,6 +20,9 @@ Phases 1–6 are implemented. The independent-review findings were reproduced wh
 - Backend identity includes target topology/qargs, instruction durations/errors, `dt`, and optional calibration timestamp.
 - Bundle verification rejects extra/missing payloads and traversal. Payloads are `0444`; bundle directories are `0555`.
 - CLI `--confirm-hardware` requires provider `ibm`, backend name, reviewed preview bundle, and repeated reviewed digest. `prepare` no longer advertises backend/transpiler options.
+- Final closeout added the originally requested `doctor`, `build-qubo`, and standalone `solve` commands, with exact and guarded local-QAOA paths.
+- Reviewed-preview digest mismatch is now rejected before constructing an IBM provider, with a regression test proving no provider access.
+- The user-supplied literature review was converted into `docs/literature_basis.md`, with an evidence hierarchy, primary-checked claims, applicability limits, and an explicit no-inference policy for missing CSLA data.
 
 ## Environment actually used
 
@@ -55,11 +58,11 @@ uv run mypy src
   Success: no issues found in 21 source files
 
 uv run pytest -q
-  76 passed in 1.34s
+  79 passed in 1.27s
 
-uv run pytest --cov=qaoa_circuit_opt --cov-report=term-missing -q
-  76 passed in 1.32s
-  Total coverage: 87.62%
+uv run pytest --cov=qaoa_circuit_opt --cov-report=term-missing
+  79 passed in 1.33s
+  Total coverage: 87.72%
   Required threshold: 85%
 ```
 
@@ -168,12 +171,11 @@ No backend submission occurred in this flow.
 
 ## IBM/QPU behavior explicitly not run
 
-- No IBM Quantum account was authenticated.
-- No `QiskitRuntimeService` was created during validation.
-- No live backend was discovered, inspected, or transpiled against.
-- No Runtime job was submitted.
-- No real QPU call, queue interaction, billing event, session, or hardware result occurred.
-- IBM Runtime behavior is covered only by injected mock-service and mock-`SamplerV2` tests.
+- No Runtime job was submitted and no QPU execution, queue entry, billing event, session, or hardware result occurred.
+- During independent verification, a deliberately fake backend name was supplied with complete IBM confirmation arguments. A pre-existing saved account allowed `QiskitRuntimeService` construction and an IBM Cloud **metadata lookup**; it failed with `QiskitBackendNotFoundError` before transpilation or submission. This corrected an earlier report statement that no service was created.
+- The CLI now validates a reviewed-preview digest mismatch before provider construction, so that failure path makes no cloud request.
+- No real backend was successfully discovered, inspected, or transpiled against.
+- IBM Runtime execution is covered only by injected mock-service and mock-`SamplerV2` tests.
 - Live target/calibration drift, provider timestamp availability, queue behavior, and hardware quality remain unverified.
 
 ## Copy-paste IBM QPU sequence — NOT RUN
@@ -215,3 +217,25 @@ uv run qco submit \
 The repository still lacks the artifacts required for any production CSLA claim: source netlist, Liberty file and version, actual NanGate cell names/tables, PVT corner, voltage, temperature, slew/load assumptions, units, timing paths/slack, extracted dynamic/internal power, leakage, area, original production QUBO coefficients, and raw experiment seeds/results.
 
 Therefore production objective construction remains blocked by `MissingBenchmarkDataError`. No synthetic value or result in this repository is presented as NanGate, sign-off, silicon, or quantum-advantage evidence.
+
+## Final standalone CLI closeout
+
+The final verifier found that `doctor` and standalone exact/QAOA solve commands were absent. They were implemented and verified after the workflow:
+
+```text
+uv run qco doctor
+  local simulator: 8/8 shots observed
+  qpu_contacted: false
+
+uv run qco solve --problem data/examples/toy_qubo.json --solver exact
+  best synthetic one-hot-penalty energy: 0.0
+  bits: [0, 1, 0, 1, 0, 1, 0]
+
+uv run qco solve --problem data/examples/toy_qubo.json --solver qaoa --backend statevector
+  probability-mode energy: 90.0
+  probability: 0.010433452269966292
+  exact expected energy: 49.555498379829054
+  retained probability mass: 0.9999999999999993
+```
+
+This standalone serialized QUBO contains the one-hot penalty model only, so its exact value is not the same objective as the richer synthetic workflow demonstration (`8.85`). Neither value has physical CSLA/NanGate meaning.

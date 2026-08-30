@@ -1,9 +1,18 @@
 import json
 from pathlib import Path
 
+import qaoa_circuit_opt.cli as cli
 from qaoa_circuit_opt.cli import main
 
 ROOT = Path(__file__).parents[2]
+
+
+def test_cli_doctor_checks_local_stack_without_qpu_contact(capsys: object) -> None:
+    assert main(["doctor"]) == 0
+    payload = json.loads(capsys.readouterr().out)  # type: ignore[attr-defined]
+    assert payload["config_parse"] is True
+    assert payload["local_simulator"] == {"observed": 8, "ok": True, "shots": 8}
+    assert payload["qpu_contacted"] is False
 
 
 def test_cli_reports_exact_production_structure(capsys: object) -> None:
@@ -24,6 +33,38 @@ def test_cli_emits_a_conspicuous_synthetic_qubo(capsys: object) -> None:
     assert payload["origin"] == "SYNTHETIC"
     assert "SYNTHETIC" in payload["notice"]
     assert payload["qubo"]["schema"] == "qco.sparse-qubo.v1"
+
+
+def test_cli_builds_and_solves_serialized_toy_qubo(tmp_path: Path, capsys: object) -> None:
+    config = ROOT / "configs" / "toy-synthetic.yaml"
+    problem_dir = tmp_path / "problem"
+    assert main(["build-qubo", "--config", str(config), "--output", str(problem_dir)]) == 0
+    built = json.loads(capsys.readouterr().out)  # type: ignore[attr-defined]
+    problem = Path(built["problem_path"])
+    assert problem == problem_dir / "problem.json"
+
+    assert main(["solve", "--problem", str(problem), "--solver", "exact"]) == 0
+    exact = json.loads(capsys.readouterr().out)  # type: ignore[attr-defined]
+    assert exact["solver"] == "exact"
+    assert exact["best"]["energy"] == 0.0
+
+    assert (
+        main(
+            [
+                "solve",
+                "--problem",
+                str(problem),
+                "--solver",
+                "qaoa",
+                "--backend",
+                "statevector",
+            ]
+        )
+        == 0
+    )
+    qaoa = json.loads(capsys.readouterr().out)  # type: ignore[attr-defined]
+    assert qaoa["solver"] == "qaoa_statevector_mode"
+    assert abs(qaoa["probability_mass"] - 1.0) < 1e-12
 
 
 def test_cli_refuses_incomplete_production_data(capsys: object) -> None:
@@ -102,6 +143,52 @@ def test_cli_consumes_exact_prepared_and_reviewed_preview_bundles(
         == 2
     )
     assert "requires --provider ibm" in capsys.readouterr().err  # type: ignore[attr-defined]
+
+
+def test_cli_rejects_wrong_review_digest_before_provider_access(
+    tmp_path: Path, capsys: object, monkeypatch: object
+) -> None:
+    config = str(ROOT / "configs" / "toy-synthetic.yaml")
+    prepared_dir = tmp_path / "prepared"
+    preview_dir = tmp_path / "preview"
+    assert main(["prepare", config, "--output", str(prepared_dir)]) == 0
+    capsys.readouterr()  # type: ignore[attr-defined]
+    assert (
+        main(
+            [
+                "transpile-preview",
+                "--prepared-bundle",
+                str(prepared_dir),
+                "--output",
+                str(preview_dir),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()  # type: ignore[attr-defined]
+
+    def forbidden_adapter(*args: object, **kwargs: object) -> object:
+        raise AssertionError("provider must not be accessed before digest validation")
+
+    monkeypatch.setattr(cli, "_adapter", forbidden_adapter)  # type: ignore[attr-defined]
+    assert (
+        main(
+            [
+                "submit",
+                "--reviewed-preview",
+                str(preview_dir),
+                "--provider",
+                "ibm",
+                "--backend-name",
+                "not-contacted",
+                "--reviewed-preview-sha256",
+                "0" * 64,
+                "--confirm-hardware",
+            ]
+        )
+        == 2
+    )
+    assert "before provider access" in capsys.readouterr().err  # type: ignore[attr-defined]
 
 
 def test_cli_submit_is_dry_run_without_confirm_hardware(capsys: object) -> None:

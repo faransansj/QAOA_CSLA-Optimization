@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
+import os
 import sys
+import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
+from pathlib import Path
 
 from .artifacts import (
     ArtifactBundle,
@@ -33,6 +37,8 @@ from .models import DataOrigin, require_production_data
 from .qaoa import build_qaoa_circuit
 from .qubo import SparseQubo
 from .registry import VariableRegistry
+from .sampling import sample_local_shots, sample_statevector_exact, statevector_expected_energy
+from .solvers import solve_exact
 from .workflow_config import load_workflow_config
 from .workflows import (
     LocalQaoaProposalProvider,
@@ -46,10 +52,23 @@ from .workflows import (
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="qco", description="QAOA circuit optimization tools")
     subcommands = parser.add_subparsers(dest="command", required=True)
+    subcommands.add_parser("doctor", help="check the local toolchain without contacting a QPU")
     manifest = subcommands.add_parser("manifest", help="inspect a structural manifest")
     manifest.add_argument("benchmark", choices=("production", "toy"))
     encode = subcommands.add_parser("encode-one-hot", help="build a one-hot QUBO from YAML")
     encode.add_argument("config")
+    build = subcommands.add_parser("build-qubo", help="build and optionally save a QUBO")
+    build.add_argument("--config", required=True)
+    build.add_argument("--output")
+    solve = subcommands.add_parser("solve", help="solve a serialized sparse QUBO")
+    solve.add_argument("--problem", required=True)
+    solve.add_argument("--solver", choices=("exact", "qaoa"), required=True)
+    solve.add_argument("--backend", choices=("statevector", "local-shot"), default="statevector")
+    solve.add_argument("--reps", type=int, default=1)
+    solve.add_argument("--shots", type=int, default=1024)
+    solve.add_argument("--seed", type=int, default=2026)
+    solve.add_argument("--max-variables", type=int, default=24)
+    solve.add_argument("--force", action="store_true")
     backend = subcommands.add_parser("backend-inspect", help="inspect a safe local/fake backend")
     backend.add_argument("--provider", choices=("fake", "local"), default="fake")
     backend.add_argument("--qubits", type=int, default=7)
@@ -135,6 +154,123 @@ def _encode_payload(config_path: str) -> dict[str, object]:
         "qubo": qubo.semantic_payload(),
         "qubo_sha256": qubo.digest,
     }
+
+
+def _doctor_payload() -> dict[str, object]:
+    """Run local checks only; never construct an IBM Runtime service."""
+    config_path = Path("configs/toy-synthetic.yaml")
+    config_ok = False
+    if config_path.is_file():
+        load_problem_config(config_path)
+        config_ok = True
+    with tempfile.TemporaryDirectory(prefix="qco-doctor-") as directory:
+        probe = Path(directory, "write-test")
+        probe.write_text("ok", encoding="utf-8")
+        artifact_writable = probe.read_text(encoding="utf-8") == "ok"
+    qubo, _ = build_synthetic_toy_qubo(one_hot_penalty=20.0)
+    circuit = build_qaoa_circuit(qubo_to_ising(qubo), reps=1)
+    sample = sample_local_shots(circuit, (0.1, 0.2), qubo, shots=8, seed=0, top_k=8)
+    packages = {
+        name: importlib.metadata.version(name)
+        for name in ("qiskit", "qiskit-aer", "qiskit-ibm-runtime")
+    }
+    credentials_present = bool(
+        os.environ.get("QISKIT_IBM_TOKEN") or os.environ.get("QISKIT_IBM_INSTANCE")
+    )
+    return {
+        "python": sys.version.split()[0],
+        "packages": packages,
+        "config_parse": config_ok,
+        "artifact_directory_writable": artifact_writable,
+        "local_simulator": {
+            "ok": True,
+            "shots": 8,
+            "observed": sum(r.count for r in sample.samples),
+        },
+        "ibm_credentials_in_environment": credentials_present,
+        "ibm_connector_importable": True,
+        "qpu_contacted": False,
+    }
+
+
+def _serialized_float(value: object) -> float:
+    if isinstance(value, str) and (value.startswith("0x") or value.startswith("-0x")):
+        return float.fromhex(value)
+    return float(value)  # type: ignore[arg-type]
+
+
+def _load_qubo(path: str | Path) -> SparseQubo:
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    payload = raw.get("qubo", raw) if isinstance(raw, dict) else raw
+    if not isinstance(payload, dict) or payload.get("schema") != "qco.sparse-qubo.v1":
+        raise QcoError("problem must contain a qco.sparse-qubo.v1 payload")
+    names = payload.get("variable_names")
+    terms = payload.get("terms")
+    if not isinstance(names, list) or not isinstance(terms, list):
+        raise QcoError("problem variable_names and terms must be JSON arrays")
+    try:
+        return SparseQubo.from_terms(
+            tuple(str(name) for name in names),
+            ((int(term[0]), int(term[1]), _serialized_float(term[2])) for term in terms),
+            _serialized_float(payload.get("offset", 0.0)),
+        )
+    except (IndexError, TypeError, ValueError) as error:
+        raise QcoError(f"invalid sparse QUBO payload: {error}") from error
+
+
+def _build_qubo_payload(config: str, output: str | None) -> dict[str, object]:
+    payload = _encode_payload(config)
+    if output:
+        target = Path(output)
+        if target.suffix.lower() != ".json":
+            target = target / "problem.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            raise QcoError(f"refusing to overwrite existing problem: {target}")
+        target.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        payload["problem_path"] = str(target)
+    return payload
+
+
+def _solve_payload(args: argparse.Namespace) -> dict[str, object]:
+    qubo = _load_qubo(args.problem)
+    if args.solver == "exact":
+        result = solve_exact(qubo, max_variables=args.max_variables, top_k=min(10, 1 << qubo.size))
+        expected = None
+    else:
+        circuit = build_qaoa_circuit(qubo_to_ising(qubo), args.reps)
+        parameters = tuple(0.1 if index % 2 == 0 else 0.2 for index in range(2 * args.reps))
+        top_k = min(max(args.shots, 10), 1 << qubo.size)
+        if args.backend == "statevector":
+            result = sample_statevector_exact(
+                circuit, parameters, qubo, top_k=top_k, force=args.force
+            )
+            expected = statevector_expected_energy(circuit, parameters, qubo, force=args.force)
+        else:
+            result = sample_local_shots(
+                circuit,
+                parameters,
+                qubo,
+                shots=args.shots,
+                seed=args.seed,
+                top_k=top_k,
+                force=args.force,
+            )
+            expected = sum(
+                sample.energy * float(sample.probability or 0.0) for sample in result.samples
+            )
+    payload: dict[str, object] = {
+        "problem_sha256": qubo.digest,
+        "solver": result.solver,
+        "best": sample_payload(result.best),
+        "result": solver_result_payload(result),
+    }
+    if expected is not None:
+        payload["expected_energy"] = expected
+        payload["probability_mass"] = sum(
+            float(sample.probability or 0.0) for sample in result.samples
+        )
+    return payload
 
 
 def _adapter(provider: str, qubits: int, backend_name: str | None = None) -> BackendAdapter:
@@ -347,6 +483,8 @@ def _dispatch_execution(args: argparse.Namespace) -> dict[str, object]:
             raise QcoError("--confirm-hardware requires --reviewed-preview")
         if not args.reviewed_preview_sha256:
             raise QcoError("--confirm-hardware requires --reviewed-preview-sha256")
+        if loaded_preview.digest != args.reviewed_preview_sha256:
+            raise QcoError("reviewed preview digest does not match before provider access")
 
     adapter = _adapter(args.provider, args.backend_qubits, args.backend_name)
     preview = loaded_preview or transpile_preview(
@@ -386,10 +524,16 @@ def _dispatch_execution(args: argparse.Namespace) -> dict[str, object]:
 
 
 def _dispatch(args: argparse.Namespace) -> dict[str, object]:
+    if args.command == "doctor":
+        return _doctor_payload()
     if args.command == "manifest":
         return _manifest_payload(args.benchmark)
     if args.command == "encode-one-hot":
         return _encode_payload(args.config)
+    if args.command == "build-qubo":
+        return _build_qubo_payload(args.config, args.output)
+    if args.command == "solve":
+        return _solve_payload(args)
     if args.command in {"direct", "scaling", "hybrid"}:
         return _workflow_payload(args)
     if args.command == "bundle-verify":

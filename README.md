@@ -6,19 +6,9 @@ A typed, reproducible research codebase for circuit-optimization QUBOs and expli
 
 The implemented monorepo includes immutable models, deterministic registration/artifacts, sparse QUBO and Ising mathematics, classical and QAOA execution, direct/scaling/hybrid workflows, BackendV2 transpilation, and a confirmation-gated hardware boundary.
 
-The production 4-bit CSLA **structure** is fixed at 109 variables:
+The legacy 109-variable CSLA structure is retained only for provenance-backed Path A forensic recovery. It is not the main benchmark and must not be reconstructed from placeholders.
 
-| Decision category | Variables |
-|---|---:|
-| XOR: 16 × 2 | 32 |
-| AND: 8 × 3 | 24 |
-| OR: 8 × 3 | 24 |
-| MUX: 5 × 2 | 10 |
-| Existing buffer cell: 3 × 3 | 9 |
-| Buffer insertion | 10 |
-| **Total** | **109** |
-
-No NanGate characterization is bundled. Production construction fails with `MissingBenchmarkDataError` until complete sourced cell names, units, timing, dynamic power, leakage power, and area are supplied. The toy fixture is always labeled **SYNTHETIC**.
+Path B constructs a new reproducible NanGate45 CSLA benchmark whose variable count follows from approved RTL, the mapped netlist, and approved physical options. Construction is currently **PARTIAL_BLOCKED**; see [`docs/BENCHMARK_CONSTRUCTION.md`](docs/BENCHMARK_CONSTRUCTION.md). The toy fixture remains explicitly **SYNTHETIC**.
 
 ## Setup
 
@@ -26,8 +16,11 @@ Use Python 3.12 where possible:
 
 ```bash
 uv sync --all-groups --all-extras
+uv run qco doctor
 uv run qco manifest production
-uv run qco encode-one-hot configs/toy-synthetic.yaml
+uv run qco build-qubo --config configs/toy-synthetic.yaml --output artifacts/toy-qubo
+uv run qco solve --problem artifacts/toy-qubo/problem.json --solver exact
+uv run qco solve --problem artifacts/toy-qubo/problem.json --solver qaoa --backend statevector
 uv run qco backend-inspect --qubits 7
 uv run qco prepare configs/toy-synthetic.yaml --output artifacts/prepared
 uv run qco transpile-preview --prepared-bundle artifacts/prepared --output artifacts/preview
@@ -61,4 +54,4 @@ uv run pytest -q
 uv run pytest --cov=qaoa_circuit_opt --cov-report=term-missing
 ```
 
-Start with [`docs/manual.md`](docs/manual.md). Architecture, protocols, objectives, reproducibility, data contracts, and hardware safety are documented under [`docs/`](docs/).
+Start with [`docs/manual.md`](docs/manual.md). Architecture, protocols, objectives, reproducibility, data contracts, and hardware safety are documented under [`docs/`](docs/). The evidence hierarchy, primary literature map, applicability limits, and citation policy are in [`docs/literature_basis.md`](docs/literature_basis.md).

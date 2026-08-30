@@ -4,15 +4,30 @@
 
 ```bash
 uv sync --all-groups --all-extras
+uv run qco doctor
 ```
 
-## Inspect and encode
+`doctor` checks package imports, configuration parsing, artifact writability, and an eight-shot local simulation. It reports whether IBM environment variables exist but does not construct an IBM service or contact a QPU.
+
+## Inspect, encode, and solve
 
 ```bash
 uv run qco manifest toy
 uv run qco manifest production
 uv run qco encode-one-hot configs/toy-synthetic.yaml
+uv run qco build-qubo \
+  --config configs/toy-synthetic.yaml \
+  --output artifacts/toy-qubo
+uv run qco solve \
+  --problem artifacts/toy-qubo/problem.json \
+  --solver exact
+uv run qco solve \
+  --problem artifacts/toy-qubo/problem.json \
+  --solver qaoa \
+  --backend statevector
 ```
+
+The serialized example `data/examples/toy_qubo.json` is also available. Local statevector execution is guarded by a conservative memory estimate; oversized requests fail unless `--force` is supplied explicitly.
 
 ## Run workflows
 
